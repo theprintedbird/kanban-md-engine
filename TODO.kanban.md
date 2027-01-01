@@ -80,6 +80,17 @@
     already says those timestamps must not be set by hand.
 
     The on_stay drift would be worth its own card on the engine board.
+- Parser: warn when text after a comma in *any* property comment is dropped <!-- backlog: 1798786855, complexity: 2, id: card_01MB80TCV7T4Z8WDFCXWF7MQDV, tags: [bug] -->
+  An ID list written without brackets loses everything after the first comma: depends_on: a, b parses as a alone, and b is gone from the file on the next save, with no warning. subtasks does the same.
+  - notify() at warn level, naming the card, the property and the dropped text, and suggesting brackets.
+  - Decide whether to warn for any property or only the known array ones. The text is lost either way, so any property looks right.
+  - No warning for valid input: bracketed lists, quoted values, a trailing comma, or the comma accepted after the kanban:config and column:config prefixes.
+  - Assert the emitted string in a test, and state the rule in SPEC 7.6 and 6.6.
+- Dependency check: look at the whole depends_on list, so warn mode cannot miss a missing card <!-- backlog: 1798786859, complexity: 1, id: card_01MB80TGGRTP9P14FKKER730BG, tags: [bug] -->
+  create_dependency_trigger (extras/subtasks_triggers.lua) returns at the first problem. In warn mode, an incomplete dependency listed before a missing one lets the move go ahead with only a warning, although a missing ID should block it.
+  - Check every ID, as create_subtask_trigger does: a missing one blocks the move wherever it is listed, and incomplete ones are reported together.
+  - Update the tests that expect the current behaviour in tests/unit/extras/subtasks_triggers_spec.lua: "does not reach a missing dependency listed after an incomplete one in warn mode" and "reports the first incomplete dependency and stops there".
+  - Update SPEC 6.6, which describes the early stop.
 
 ###### Ready
 

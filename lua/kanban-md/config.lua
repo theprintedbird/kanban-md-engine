@@ -218,7 +218,7 @@ local default_config = {
   --   4. Can be bypassed using :KanbanForceCompleteCard command
   --
   -- Card property format:
-  --   <!-- depends_on: card_abc123, card_def456 -->
+  --   <!-- depends_on: [card_abc123, card_def456] -->
   --
   -- Used by:
   --   - board.lua:auto_register_triggers() - trigger registration
@@ -243,7 +243,7 @@ local default_config = {
   --
   -- Card property format:
   --   - Parent task
-  --     <!-- subtasks: subtask_id_1, subtask_id_2, subtask_id_3 -->
+  --     <!-- subtasks: [subtask_id_1, subtask_id_2, subtask_id_3] -->
   --
   -- Used by:
   --   - board.lua:auto_register_triggers() - trigger registration

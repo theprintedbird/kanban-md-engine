@@ -51,6 +51,45 @@ describe("subtasks_triggers", function()
       assert.same({ "a", "b" }, converted.subtasks)
       assert.same({ "c" }, converted.depends_on)
     end)
+
+    it("registers both properties when a board turns on either mode", function()
+      for _, mode in ipairs({ "dependency_validation", "subtask_validation" }) do
+        local board = Board:new()
+        board:parse({
+          "# Board",
+          "<!-- kanban:config " .. mode .. ": warn -->",
+          "",
+          "###### To Do",
+          "",
+          "- Bare <!-- id: bare, depends_on: a, subtasks: b -->",
+          "- Bracketed <!-- id: bracketed, depends_on: [a, b], subtasks: [c, d] -->",
+          "",
+          "###### Done",
+        })
+        local bare, bracketed = board.columns[1].cards[1], board.columns[1].cards[2]
+
+        assert.same({ "a" }, bare.properties.depends_on)
+        assert.same({ "b" }, bare.properties.subtasks)
+        assert.same({ "a", "b" }, bracketed.properties.depends_on)
+        assert.same({ "c", "d" }, bracketed.properties.subtasks)
+      end
+    end)
+
+    it("keeps only the first of several IDs written without brackets", function()
+      local board = Board:new()
+      board:parse({
+        "# Board",
+        "<!-- kanban:config dependency_validation: strict -->",
+        "",
+        "###### To Do",
+        "",
+        "- Card <!-- id: card, depends_on: a, b -->",
+        "",
+        "###### Done",
+      })
+
+      assert.same({ "a" }, board.columns[1].cards[1].properties.depends_on)
+    end)
   end)
 
   describe("create_subtask_trigger", function()
@@ -146,6 +185,17 @@ describe("subtasks_triggers", function()
     it("errors on a missing subtask even in warn mode", function()
       local board, todo, _, done = make_board()
       local card = place(todo, "parent", { subtasks = { "ghost" } })
+
+      local result = subtasks_triggers.create_subtask_trigger("warn")(nil, context_for(board, card, done))
+
+      assert.is_false(result.success)
+      assert.equals("Subtask 'ghost' not found", result.errors[1])
+    end)
+
+    it("errors on a missing subtask listed after an incomplete one in warn mode", function()
+      local board, todo, doing, done = make_board()
+      local card = place(todo, "parent", { subtasks = { "child-1", "ghost" } })
+      place(doing, "child-1")
 
       local result = subtasks_triggers.create_subtask_trigger("warn")(nil, context_for(board, card, done))
 
@@ -264,6 +314,32 @@ describe("subtasks_triggers", function()
 
       assert.equals(1, #result.errors)
       assert.matches("'blocker%-1'", result.errors[1])
+    end)
+
+    it("does not reach a missing dependency listed after an incomplete one in warn mode", function()
+      local board, todo, doing, done = make_board()
+      local card = place(todo, "dependent", { depends_on = { "blocker", "ghost" } })
+      place(doing, "blocker")
+
+      local result = subtasks_triggers.create_dependency_trigger("warn")(nil, context_for(board, card, done))
+
+      assert.is_true(result.success)
+      assert.equals(1, #result.warnings)
+      assert.matches("dependency 'blocker' is not done", result.warnings[1])
+    end)
+
+    it("treats an archived dependency as incomplete", function()
+      local Column = require('kanban-md.column')
+      local board, todo, _, done = make_board()
+      board.archive = Column:new("__ARCHIVE__", "__ARCHIVE__")
+      board.archive.is_archive = true
+      local card = place(todo, "dependent", { depends_on = { "blocker" } })
+      place(board.archive, "blocker")
+
+      local result = subtasks_triggers.create_dependency_trigger("strict")(nil, context_for(board, card, done))
+
+      assert.is_false(result.success)
+      assert.matches("'blocker' is not done", result.errors[1])
     end)
   end)
 end)

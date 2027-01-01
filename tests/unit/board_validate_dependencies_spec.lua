@@ -107,6 +107,36 @@ describe("Board:validate_dependencies()", function()
     end)
   end)
 
+  describe("scope", function()
+    it("reports a card that depends on itself as circular", function()
+      todo_column:add_card(Card:new("card_1", "Task", {id = "card_1", depends_on = {"card_1"}}))
+
+      local result = board:validate_dependencies()
+
+      assert.are.equals(1, #result.errors)
+      assert.matches("Circular dependency", result.errors[1])
+    end)
+
+    it("checks archived cards", function()
+      board.archive = Column:new("__ARCHIVE__", "__ARCHIVE__")
+      board.archive.is_archive = true
+      table.insert(board.archive.cards, Card:new("card_1", "Task", {id = "card_1", depends_on = {"missing_id"}}))
+
+      local result = board:validate_dependencies()
+
+      assert.are.equals(1, #result.errors)
+      assert.matches("missing_id", result.errors[1])
+    end)
+
+    it("does not check subtasks", function()
+      todo_column:add_card(Card:new("card_1", "Task", {id = "card_1", subtasks = {"missing_id"}}))
+
+      local result = board:validate_dependencies()
+
+      assert.is_true(result:is_success())
+    end)
+  end)
+
   describe("completion state consistency", function()
     it("should warn when complete card depends on incomplete card", function()
       local dep = Card:new("dep_1", "Dependency", {id = "dep_1"})

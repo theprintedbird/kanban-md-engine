@@ -80,12 +80,6 @@
     already says those timestamps must not be set by hand.
 
     The on_stay drift would be worth its own card on the engine board.
-- SPEC.md: define the depends_on and subtasks properties and how they are validated <!-- backlog: 1798785212, complexity: 2, id: card_01MB7Z88BVQ3BPQZAVXSQ4AFH8 -->
-  SPEC covers the config switches (6.2, 10.3, 10.4) but never names the properties they read.
-  - New subsection under 6, "Dependencies and subtasks": both are arrays of card IDs, a single bare value reads as a one-element array, they are checked only on a move into a completion column, and a referenced card counts as complete when it is in a completion column.
-  - 10.4: correct the "warn" row. It says "Warn, allow the move", but an ID that cannot be found is an error in every mode (extras/subtasks_triggers.lua).
-  - 6.4: document board:validate_dependencies(). Missing and circular dependencies are errors; a complete card depending on an incomplete one is a warning. It checks depends_on only, not subtasks.
-  - Check each new statement has a test, and add any that are missing.
 - config.lua: fix the depends_on example in the dependency_validation comment <!-- backlog: 1798785215, complexity: 1, id: card_01MB7Z8AMBZD96MPWAAGYE5FPN -->
   Line 221 shows depends_on: card_abc123, card_def456 without brackets, but SPEC 7.6 says a comma outside brackets or quotes separates properties.
   It should read depends_on: [card_abc123, card_def456]. Confirm by parsing both forms, and check the subtask_validation comment for the same mistake.
@@ -199,3 +193,9 @@
 - Create CHANGELOG.md according to https://keepachangelog.com/en/1.1.0/ <!-- backlog: 1792724628, done: 1792724896, id: card_01M5KBDX8G597JP2DHEGR64CB4, in_progress: 1792724856, ready: 1792724668 -->
 - The "Add an on_update trigger" card gets split upon parse. <!-- backlog: 1793069699, done: 1793070166, id: card_01M5XMGM1DD006BJ37E12NKGQW, in_progress: 1793070072, tags: [bug] -->
 - Column prose between two cards is moved below the column's last card on write: the parser flushes it to a board-level markdown block after the column block, and write_from_blocks renders header_markdown then every card, so interleaved prose loses its place (SPEC 5.2 round-trip). Found while fixing the multi-paragraph card split. <!-- backlog: 1793070164, complexity: 3, done: 1793073167, id: card_01M5XMYT30BGR39Z9E57P6NGT5, in_progress: 1793072883, ready: 1793072680, tags: [bug] -->
+- SPEC.md: define the depends_on and subtasks properties and how they are validated <!-- backlog: 1798785212, complexity: 2, done: 1798786552, id: card_01MB7Z88BVQ3BPQZAVXSQ4AFH8, in_progress: 1798786503 -->
+  SPEC covers the config switches (6.2, 10.3, 10.4) but never names the properties they read.
+  - New subsection under 6, "Dependencies and subtasks": both are arrays of card IDs, a single bare value reads as a one-element array, they are checked only on a move into a completion column, and a referenced card counts as complete when it is in a completion column.
+  - 10.4: correct the "warn" row. It says "Warn, allow the move", but an ID that cannot be found is an error in every mode (extras/subtasks_triggers.lua).
+  - 6.4: document board:validate_dependencies(). Missing and circular dependencies are errors; a complete card depending on an incomplete one is a warning. It checks depends_on only, not subtasks.
+  - Check each new statement has a test, and add any that are missing.

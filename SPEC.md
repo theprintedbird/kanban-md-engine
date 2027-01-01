@@ -228,6 +228,17 @@ A `wip_limit` written as a quoted number (`wip_limit: "7"`) parses to the string
 `board:validate_move(card, from_column, to_column)` returns a `ValidationResult`. It accepts a Column instance or a column name as the target, returns an error result for an unknown target column, and returns success unconditionally when `from_column` is nil (a card being placed for
 the first time).
 
+`board:validate_dependencies()` checks every card's `depends_on` (§6.6), archived cards included,
+and returns a `ValidationResult`. It runs whatever `dependency_validation` is set to, and the engine
+never calls it itself. It reports:
+
+- An **error** for each ID that matches no card.
+- An **error** for a circular dependency, direct or through other cards. A card that depends on
+  itself is circular.
+- A **warning** for a card in a completion column that depends on a card outside one.
+
+It does not check `subtasks`.
+
 ### 6.5 Statistics
 
 `board:calculate_stats()` populates `board.stats` with counts (`total_tasks`, `completed_tasks`, `in_progress_tasks`, `blocked_tasks`), per-column WIP and complexity maps, complexity totals segmented by semantic state, and `lead_times` / `cycle_times` arrays.
@@ -237,6 +248,39 @@ the first time).
 - **Blocked time** — time spent in columns flagged blocked or waiting, counted only within the cycle it is reported against and subtracted from active time. Time blocked before the cycle started, or after it ended, is not counted, so `active_time` is never negative.
 
 All three are derived from the column timestamps on card properties, so they are only as good as the trigger-maintained timestamps that produced them. Durations are formatted according to `cycle_time_unit` and `stats_time_format` (§10).
+
+### 6.6 Dependencies and subtasks
+
+Two card properties refer to other cards:
+
+| Property | Meaning | Checked when |
+|---|---|---|
+| `depends_on` | Cards that must be complete before this one | `dependency_validation` is on (§10.4) |
+| `subtasks` | Cards that make up this one | `subtask_validation` is on (§10.4) |
+
+Each is an array of card IDs, matched against the `id` property (§4.3):
+
+```markdown
+- Deploy <!-- id: deploy, depends_on: [build, test] -->
+```
+
+Several IDs **MUST** be written in brackets. Without them the comma ends the value (§7.6), so
+`depends_on: build, test` keeps only `build`. Turning on either mode registers both properties as
+arrays, after which a single bare value (`depends_on: build`) reads as a one-element array.
+
+The checks run only when a card moves into a completion column (§6.3); any other move passes. A
+referenced card counts as complete when it is itself in a completion column. The archive is not one,
+so an archived card counts as incomplete. An absent or empty list passes.
+
+- **Incomplete card** — blocks the move in `"strict"` mode, warns in `"warn"` mode.
+- **ID that matches no card** — blocks the move in both modes.
+
+Dependencies are checked in the order listed, stopping at the first problem. In `"warn"` mode, a
+missing dependency listed after an incomplete one is therefore not reached, and the move goes ahead
+with a warning. Incomplete subtasks are reported together in one message, and a missing subtask
+blocks the move wherever it is listed.
+
+The two checks carry the bypass categories `"dependency"` and `"subtask"` (§6.1).
 
 ## 7. The Markdown syntax contract
 
@@ -679,7 +723,7 @@ New code that reads configuration **SHOULD** go through `board:get_config_value(
 | Written | Normalises to | Effect |
 |---|---|---|
 | `true`, `"on"`, `"strict"` | `"strict"` | Block the move to completion |
-| `"warn"` | `"warn"` | Warn, allow the move |
+| `"warn"` | `"warn"` | Warn about an incomplete card and allow the move; an ID that matches no card still blocks it (§6.6) |
 | `false`, `"off"`, absent, anything else | `false` | No validation, no trigger registered |
 
 Normalisation is deliberately total: an unrecognised value is off, not an error. The triggers are only registered when the mode is truthy (§6.2), so the default costs nothing.

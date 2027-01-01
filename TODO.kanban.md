@@ -80,6 +80,15 @@
     already says those timestamps must not be set by hand.
 
     The on_stay drift would be worth its own card on the engine board.
+- SPEC.md: define the depends_on and subtasks properties and how they are validated <!-- backlog: 1798785212, complexity: 2, id: card_01MB7Z88BVQ3BPQZAVXSQ4AFH8 -->
+  SPEC covers the config switches (6.2, 10.3, 10.4) but never names the properties they read.
+  - New subsection under 6, "Dependencies and subtasks": both are arrays of card IDs, a single bare value reads as a one-element array, they are checked only on a move into a completion column, and a referenced card counts as complete when it is in a completion column.
+  - 10.4: correct the "warn" row. It says "Warn, allow the move", but an ID that cannot be found is an error in every mode (extras/subtasks_triggers.lua).
+  - 6.4: document board:validate_dependencies(). Missing and circular dependencies are errors; a complete card depending on an incomplete one is a warning. It checks depends_on only, not subtasks.
+  - Check each new statement has a test, and add any that are missing.
+- config.lua: fix the depends_on example in the dependency_validation comment <!-- backlog: 1798785215, complexity: 1, id: card_01MB7Z8AMBZD96MPWAAGYE5FPN -->
+  Line 221 shows depends_on: card_abc123, card_def456 without brackets, but SPEC 7.6 says a comma outside brackets or quotes separates properties.
+  It should read depends_on: [card_abc123, card_def456]. Confirm by parsing both forms, and check the subtask_validation comment for the same mistake.
 
 ###### Ready
 

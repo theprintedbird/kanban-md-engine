@@ -346,8 +346,8 @@ A column name wrapped in double underscores is a special section:
 ###### __ARCHIVE__
 ```
 
-- `__ARCHIVE__` is the one the engine understands. It becomes `board.archive`, is **not** a member of `board.columns`, and its cards are excluded from WIP counts and from the position-based semantic-state fallbacks (§4.2).
-- Any other `__NAME__` section has no defined structure. The parser **MUST** preserve it and everything after it verbatim, and **MUST** stop attributing following list items to the previous column — an unknown special section ends the current column rather than silently swallowing its content.
+ - `__ARCHIVE__` is the one the engine understands. It becomes `board.archive`, is **not** a member of `board.columns`, and its cards are excluded from WIP counts and from the position-based semantic-state fallbacks (§4.2). If `board.archive` is assigned after parsing a board that had no such section, the writer **MUST** add the section at the end of the output, below a blank line, once the archive holds a card. An empty one is not written.
+ - Any other `__NAME__` section has no defined structure. The parser **MUST** preserve it and everything after it verbatim, and **MUST** stop attributing following list items to the previous column — an unknown special section ends the current column rather than silently swallowing its content.
 
 ### 7.4 Cards
 

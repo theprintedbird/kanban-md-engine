@@ -490,6 +490,29 @@ function WriterMixin:write()
 	end
 end
 
+-- The blocks to write: the parsed ones, plus a block for an archive that was
+-- created after parsing. Without its own block the archive, and every card moved
+-- into it, would be left out of the output. An empty one has nothing to lose, so
+-- no section is added for it.
+-- @return table, Column|nil - the blocks, and the archive if a block was added
+local function blocks_to_write(board)
+	local ContentBlock = require("kanban-md.content_block")
+	local archive = board.archive
+	if not archive or #(archive.cards or {}) == 0 then
+		return board.content_blocks, nil
+	end
+
+	local blocks = {}
+	for _, block in ipairs(board.content_blocks) do
+		if block.ref == archive then
+			return board.content_blocks, nil
+		end
+		table.insert(blocks, block)
+	end
+	table.insert(blocks, ContentBlock.column(archive))
+	return blocks, archive
+end
+
 -- Write from content blocks (preserves markdown)
 function WriterMixin:write_from_blocks()
 	local config = self:get_effective_config()
@@ -521,7 +544,8 @@ function WriterMixin:write_from_blocks()
 		end
 	end
 
-	for i, block in ipairs(self.content_blocks) do
+	local blocks, added_archive = blocks_to_write(self)
+	for _, block in ipairs(blocks) do
 		if block.type == ContentBlock.TYPES.MARKDOWN then
 			-- Preserve markdown verbatim
 			for _, line in ipairs(block.lines) do
@@ -548,6 +572,11 @@ function WriterMixin:write_from_blocks()
 		elseif block.type == ContentBlock.TYPES.COLUMN then
 			-- Generate from current column data
 			local column = block.ref
+
+			-- Parsed blocks carry their own spacing; an added one has none
+			if column == added_archive and #lines > 0 and lines[#lines] ~= "" then
+				table.insert(lines, "")
+			end
 
 			-- Column header (H6)
 			table.insert(lines, "###### " .. column.name)

@@ -19,6 +19,82 @@ describe("Writer content blocks", function()
     config_module.setup(original_config)
   end)
 
+  describe("archive created after parsing", function()
+    local Column = require("kanban-md.column")
+
+    local function board_from(lines)
+      local board = Board:new()
+      board:parse(lines)
+      return board
+    end
+
+    local function archive_first_done_card(board)
+      board.archive = Column:new("__ARCHIVE__", "__ARCHIVE__")
+      board.archive.is_archive = true
+      local done = board:get_column_by_name("Done")
+      board:move_card(done.cards[1], done, board.archive)
+    end
+
+    local source = { "# Board", "", "###### Todo", "", "- Keep", "", "###### Done", "", "- Old" }
+
+    it("should write the section and its cards", function()
+      local board = board_from(source)
+      archive_first_done_card(board)
+
+      local reread = board_from(board:write())
+      assert.are.equals(0, #reread:get_column_by_name("Done").cards)
+      assert.are.equals(1, #reread.archive.cards)
+      assert.are.equals("Old", reread.archive.cards[1].text)
+    end)
+
+    it("should separate the section with one blank line and be stable", function()
+      local board = board_from(source)
+      archive_first_done_card(board)
+
+      local first = board:write()
+      local found = false
+      for i, line in ipairs(first) do
+        if line == "###### __ARCHIVE__" then
+          found = true
+          assert.are.equals("", first[i - 1])
+          assert.are_not.equals("", first[i - 2])
+        end
+      end
+      assert.is_true(found)
+      assert.are.same(first, board:write())
+      assert.are.same(first, board_from(first):write())
+    end)
+
+    it("should write cards archived by archive_done_cards()", function()
+      local board = board_from(source)
+      assert.are.equals(1, board:archive_done_cards(0))
+
+      local reread = board_from(board:write())
+      assert.are.equals("Old", reread.archive.cards[1].text)
+    end)
+
+    it("should be read back when it follows an unknown special section", function()
+      local lines = vim.deepcopy(source)
+      table.insert(lines, "")
+      table.insert(lines, "###### __NOTES__")
+      table.insert(lines, "- not a card")
+      local board = board_from(lines)
+      archive_first_done_card(board)
+
+      local reread = board_from(board:write())
+      assert.are.equals(1, #reread.archive.cards)
+      assert.is_truthy(table.concat(board:write(), "\n"):find("###### __NOTES__\n- not a card", 1, true))
+    end)
+
+    it("should not add an empty section", function()
+      local board = board_from(source)
+      local before = board:write()
+      board.archive = Column:new("__ARCHIVE__", "__ARCHIVE__")
+      board.archive.is_archive = true
+      assert.are.same(before, board:write())
+    end)
+  end)
+
   describe("preserving preamble text", function()
     it("should write preamble text before columns", function()
       local board = Board:new()
